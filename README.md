@@ -21,6 +21,7 @@ This repository tracks my complete VLSI and RTL design journey — from HDLBits 
 | 5 | AMBA AXI4 Full System (2 master / 2 slave interconnect, round-robin arbitration, depth-4 outstanding tx) | Verilog-2001, iVerilog, GTKWave | Jul 2026 | ✅ Complete |
 | 6 | RISC-V SoC Capstone (PicoRV32, AXI4-Lite bus, PWM IP, RTL→GDS with LibreLane/sky130) | Verilog, Verilator, iVerilog, Yosys, LibreLane | Oct 2026 | ✅ Simulation + RTL→GDS flow complete (16 ns); limitations documented |
 | 7 |	FIFO, CDC & RDC (sync + async Gray-pointer FIFO, 2FF / pulse / handshake / reset synchronizers, CDC bug gallery, SVA) |	Verilog, SystemVerilog assertions, iVerilog, Verilator |	Nov 2026 |	✅ Complete (18/18 regression checks) |
+| 8 | RV32I 5-stage pipeline (forwarding, load-use stall, static / 2-bit BHT / gshare predictors; 180 program runs matched against a Python model, riscv-tests rv32ui, SVA hazard checks) | Verilog, SystemVerilog assertions, iVerilog, Verilator, RISC-V GCC, Python | Dec 2026 | ✅ Complete (8/8 regression checks; CPI 1.105 with the BHT on the C benchmark) |
 
 ## 📁 Repo Structure
 ```
@@ -122,6 +123,10 @@ vlsi-rtl-projects/
 │   ├── rtl/  tb/  sva/  cdc_bugs/  scripts/
 │   ├── Makefile
 │   └── README.md
+├── 06_RV32I_Pipeline/           ← RV32I 5-stage pipeline: forwarding, load-use stall, static / BHT / gshare predictors; 180 program runs matched to a Python model, SVA hazard checks; 8/8 regression checks ✅
+│   ├── rtl/  tb/  model/  sva/  sw/  scripts/
+│   ├── Makefile
+│   └── README.md
 ├── .gitattributes               ← Forces GitHub to recognize .v as Verilog
 ├── .gitignore                   ← Excludes sim build artifacts (*.out, *.vcd, *.vvp, *.o)
 └── README.md
@@ -140,6 +145,8 @@ vlsi-rtl-projects/
 | Verilator | Fast RTL simulation, lint and coverage |
 | Magic VLSI | Layout viewer |
 | Yosys | Logic synthesis |
+| RISC-V GCC | Builds the test programs and C benchmark for the RV32I core |
+| Python | Instruction-level reference model and build scripts |
 | HDLBits | Structured Verilog problem set |
 | ChipDev.io | Interview-focused RTL problems |
 | nandland.com | RTL design reference and tutorials |
