@@ -2,9 +2,9 @@ name: regression
 on:
   push:
     branches: [main]
-    paths: ["02_ALU/**", "03_UART/**", "04_SPI/**", "PWM_Controller/**", "axi/**", "05_FIFO_CDC_RDC/**", "scripts/**", ".github/workflows/regression.yml"]
+    paths: ["02_ALU/**", "03_UART/**", "04_SPI/**", "PWM_Controller/**", "axi/**", "05_FIFO_CDC_RDC/**", "06_RV32I_Pipeline/**", "scripts/**", ".github/workflows/regression.yml"]
   pull_request:
-    paths: ["02_ALU/**", "03_UART/**", "04_SPI/**", "PWM_Controller/**", "axi/**", "05_FIFO_CDC_RDC/**", "scripts/**", ".github/workflows/regression.yml"]
+    paths: ["02_ALU/**", "03_UART/**", "04_SPI/**", "PWM_Controller/**", "axi/**", "05_FIFO_CDC_RDC/**", "06_RV32I_Pipeline/**", "scripts/**", ".github/workflows/regression.yml"]
 jobs:
   sim:
     runs-on: ubuntu-24.04

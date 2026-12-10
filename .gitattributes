@@ -1,3 +1,6 @@
 *.v linguist-language=Verilog
 *.sv linguist-language=SystemVerilog
 *.sh text eol=lf
+Makefile text eol=lf
+*.py text eol=lf
+*.hex text eol=lf
