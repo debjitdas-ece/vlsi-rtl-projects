@@ -24,3 +24,15 @@ $CC $FLAGS -O2 sw/bench/crt0.S sw/bench/bench.c -o build/bench.elf
 to_hex build/bench.elf sw/prebuilt/bench/bench.hex
 riscv64-unknown-elf-objdump -d build/bench.elf > build/bench.dis
 echo "built bench"
+
+# programs for the predictor experiment (docs/gshare_experiment.md)
+mkdir -p sw/prebuilt/experiment
+build_exp () {   # $1 = source, $2 = name, $3... = extra compiler flags
+  src=$1; name=$2; shift 2
+  $CC $FLAGS -O2 "$@" sw/bench/crt0.S "$src" -o "build/$name.elf"
+  to_hex "build/$name.elf" "sw/prebuilt/experiment/$name.hex"
+}
+build_exp sw/bench/corr.c corr
+build_exp sw/bench/corr.c corr_long -DN=40000
+for n in 1 2 4 8 16; do build_exp sw/bench/bench_n.c bench_p$n -DPASSES=$n; done
+echo "built experiment programs"

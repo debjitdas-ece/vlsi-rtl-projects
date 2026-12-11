@@ -10,6 +10,9 @@
 module rv32i_core_pipe #(
     parameter PRED     = 0,            // 0 static not-taken, 1 2-bit BHT, 2 gshare
     parameter IDX      = 6,            // predictor index bits
+    parameter HIST     = IDX,          // global-history bits (gshare)
+    parameter SPEC     = 0,            // 1: speculative global history with repair
+    parameter HSHIFT   = 0,            // history shift before the xor with the PC bits
     parameter RESET_PC = 32'h0
 )(
     input         clk,
@@ -41,6 +44,7 @@ module rv32i_core_pipe #(
     reg [31:0] ifid_pc, ifid_instr;
     reg        ifid_pred_taken;
     reg [IDX-1:0] ifid_pred_idx;
+    reg [HIST-1:0] ifid_hist;
 
     reg        idex_valid;
     reg [31:0] idex_pc, idex_instr, idex_rs1v, idex_rs2v, idex_imm;
@@ -53,6 +57,7 @@ module rv32i_core_pipe #(
     reg        idex_uses_rs1, idex_uses_rs2;
     reg        idex_pred_taken;
     reg [IDX-1:0] idex_pred_idx;
+    reg [HIST-1:0] idex_hist;
 
     reg        exmem_valid;
     reg [31:0] exmem_pc, exmem_instr, exmem_result, exmem_rs2v;
@@ -80,8 +85,13 @@ module rv32i_core_pipe #(
     wire             upd_en;
     wire [IDX-1:0]   upd_idx;
     wire             upd_taken;
-    bpred #(.PRED(PRED), .IDX(IDX)) u_bp (
-        .clk(clk), .rst_n(rst_n), .pc(pc), .pred_taken(bp_taken), .pred_idx(bp_idx),
+    wire [HIST-1:0]  bp_hist;
+    wire             repair_en;
+    wire [HIST-1:0]  repair_hist;
+    wire             spec_en;
+    bpred #(.PRED(PRED), .IDX(IDX), .HIST(HIST), .SPEC(SPEC), .HSHIFT(HSHIFT)) u_bp (
+        .clk(clk), .rst_n(rst_n), .pc(pc), .pred_taken(bp_taken), .pred_idx(bp_idx), .hist(bp_hist),
+        .spec_en(spec_en), .spec_taken(if_is_br & bp_taken), .repair_en(repair_en), .repair_hist(repair_hist),
         .upd_en(upd_en), .upd_idx(upd_idx), .upd_taken(upd_taken));
     wire if_pred_taken = if_is_br & bp_taken;
 
@@ -153,6 +163,14 @@ module rv32i_core_pipe #(
     assign upd_idx   = idex_pred_idx;
     assign upd_taken = actual_taken;
 
+    // speculative history: advance on every branch that really enters IF/ID, restore on a redirect
+    assign spec_en   = if_is_br & ~stall & ~ex_redirect;
+    assign repair_en = ex_redirect;
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire [HIST:0] hist_shifted = {idex_hist, actual_taken};
+    /* verilator lint_on UNUSEDSIGNAL */
+    assign repair_hist = idex_is_branch ? hist_shifted[HIST-1:0] : idex_hist;
+
     // =====================================================================
     // MEM
     // =====================================================================
@@ -186,12 +204,12 @@ module rv32i_core_pipe #(
     always @(posedge clk) begin
         if (!rst_n) begin
             pc <= RESET_PC;
-            ifid_valid <= 1'b0; ifid_pc <= 32'b0; ifid_instr <= NOP; ifid_pred_taken <= 1'b0; ifid_pred_idx <= {IDX{1'b0}};
+            ifid_valid <= 1'b0; ifid_pc <= 32'b0; ifid_instr <= NOP; ifid_pred_taken <= 1'b0; ifid_pred_idx <= {IDX{1'b0}}; ifid_hist <= {HIST{1'b0}};
             idex_valid <= 1'b0; idex_pc <= 32'b0; idex_instr <= NOP; idex_rs1v <= 32'b0; idex_rs2v <= 32'b0;
             idex_imm <= 32'b0; idex_rs1 <= 5'b0; idex_rs2 <= 5'b0; idex_rd <= 5'b0; idex_funct3 <= 3'b0;
             idex_alu_ctrl <= 4'b0; idex_a_sel <= 2'b0; idex_b_imm <= 1'b0; idex_reg_write <= 1'b0;
             idex_mem_read <= 1'b0; idex_mem_write <= 1'b0; idex_is_branch <= 1'b0; idex_is_jal <= 1'b0;
-            idex_is_jalr <= 1'b0; idex_pred_taken <= 1'b0; idex_pred_idx <= {IDX{1'b0}};
+            idex_is_jalr <= 1'b0; idex_pred_taken <= 1'b0; idex_pred_idx <= {IDX{1'b0}}; idex_hist <= {HIST{1'b0}};
             idex_uses_rs1 <= 1'b0; idex_uses_rs2 <= 1'b0;
             exmem_valid <= 1'b0; exmem_pc <= 32'b0; exmem_instr <= NOP; exmem_result <= 32'b0; exmem_rs2v <= 32'b0;
             exmem_rd <= 5'b0; exmem_funct3 <= 3'b0; exmem_reg_write <= 1'b0; exmem_mem_read <= 1'b0; exmem_mem_write <= 1'b0;
@@ -204,7 +222,7 @@ module rv32i_core_pipe #(
                 ifid_valid <= 1'b0; ifid_instr <= NOP; ifid_pred_taken <= 1'b0;
             end else if (!stall) begin
                 ifid_valid <= 1'b1; ifid_pc <= pc; ifid_instr <= if_instr;
-                ifid_pred_taken <= if_pred_taken; ifid_pred_idx <= bp_idx;
+                ifid_pred_taken <= if_pred_taken; ifid_pred_idx <= bp_idx; ifid_hist <= bp_hist;
             end
 
             // ---- ID/EX ----
@@ -220,7 +238,7 @@ module rv32i_core_pipe #(
                 idex_alu_ctrl <= dec_alu_ctrl; idex_a_sel <= dec_a_sel; idex_b_imm <= dec_b_imm;
                 idex_reg_write <= dec_reg_write; idex_mem_read <= dec_mem_read; idex_mem_write <= dec_mem_write;
                 idex_is_branch <= dec_is_branch; idex_is_jal <= dec_is_jal; idex_is_jalr <= dec_is_jalr;
-                idex_pred_taken <= ifid_pred_taken; idex_pred_idx <= ifid_pred_idx;
+                idex_pred_taken <= ifid_pred_taken; idex_pred_idx <= ifid_pred_idx; idex_hist <= ifid_hist;
                 idex_uses_rs1 <= dec_uses_rs1; idex_uses_rs2 <= dec_uses_rs2;
             end
 

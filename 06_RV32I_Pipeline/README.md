@@ -9,6 +9,7 @@ A 5-stage RV32I core (IF · ID · EX · MEM · WB) with data forwarding, a load-
 ```bash
 make test          # or: bash scripts/run_all.sh
 make mutants       # inject 6 pipeline bugs and check they are caught
+make gshare        # predictor experiment (about 10 minutes); see docs/gshare_experiment.md
 ```
 
 Needs `iverilog` (11+), `verilator` (5.0+) and `python3`. The hex files are prebuilt, so no RISC-V compiler is needed. To rebuild them: `sudo apt install gcc-riscv64-unknown-elf`, then `make sw` (hazard tests and benchmark) and `make rvtests` (needs network).
@@ -25,12 +26,13 @@ Needs `iverilog` (11+), `verilator` (5.0+) and `python3`. The hex files are preb
 ├── tb/                      tb_core.v (runs one program, prints CPI), mem_model.v
 ├── model/rv32i_ref.py       instruction-level Python reference model
 ├── sva/pipe_sva.sv          hazard and control assertions (bind)
+├── docs/gshare_experiment.md   predictor experiment: why gshare lost to the BHT, and what fixes it
 ├── sw/
 │   ├── hazards/             4 directed hazard tests (assembly)
-│   ├── bench/               crt0.S + bench.c, a self-checking C benchmark
+│   ├── bench/               crt0.S + bench.c (self-checking C benchmark), corr.c / bench_n.c (predictor experiment)
 │   ├── env/                 minimal test environment (memory-mapped tohost)
-│   └── prebuilt/            hex files: hazards, bench, riscv-tests rv32ui
-└── scripts/                 run_all.sh, mutation.sh, build_sw.sh, build_rvtests.sh
+│   └── prebuilt/            hex files: hazards, bench, riscv-tests rv32ui, experiment
+└── scripts/                 run_all.sh, mutation.sh, gshare_experiment.py, build_sw.sh, build_rvtests.sh
 ```
 
 ## Architecture
@@ -75,7 +77,11 @@ CPI follows directly from the table. On the benchmark, `cycles = instructions + 
 | 1 | 2-bit saturating counters, 64 entries, start weakly not-taken | PC[7:2] |
 | 2 | gshare, 64 entries | PC[7:2] xor 6-bit global history |
 
-The index used at fetch travels down the pipeline and is used again for the update, so the update always hits the same counter. The global history is updated when a branch resolves in EX (non-speculative), so it lags fetch by the branches still in flight.
+The index used at fetch travels down the pipeline and is used again for the update, so the update always hits the same counter. By default the global history is updated when a branch resolves in EX (non-speculative), so it lags fetch by the branches still in flight. Three optional parameters (defaults keep this behaviour): `HIST` sets the history length independently of the table size, `SPEC=1` updates the history at fetch and repairs it on a redirect, and `HSHIFT` moves the history up in the index before the XOR with the PC bits.
+
+### Why gshare lost to the BHT, and what fixes it
+
+With the default settings gshare (CPI 1.121) is slightly worse than the BHT (1.105). The experiment in [`docs/gshare_experiment.md`](docs/gshare_experiment.md) shows it is not a bug: on a correlated-branch microbenchmark gshare halves the BHT's mispredicts (33.4% to 17.1%). Table size, training time and history lag were each tested and ruled out as the cause on the benchmark. The cause was the history being XOR-ed into the low PC bits, where neighbouring branches collide whatever the table size. Shifting the history into the top index bits (`HSHIFT`) restores about 17% on the correlated test and cuts the benchmark's steady-state gap to the BHT from 2.5 points to 0.4 points at best. gshare still does not beat the BHT on this benchmark, and the CPI difference between the good configurations is under 0.01.
 
 ## Verification
 
@@ -129,7 +135,7 @@ CPI is cycles divided by retired instructions (15,112), including pipeline fill 
 - **Reference model.** The Python model was written for this project and shares its author's reading of the spec. The riscv-tests programs give independent coverage, but they run in a trimmed environment (no CSRs, memory-mapped pass/fail), and Spike has not been used.
 - **Memory.** Instruction and data memories are asynchronous-read arrays with no wait states, which is simple to simulate but not a drop-in for synchronous block RAM. The program and data share one array, so self-modifying code is possible but untested.
 - **Timing is unmeasured.** Branch prediction pre-decodes the fetched word and adds the immediate in IF, which lengthens the fetch path. No synthesis or STA has been run on the core yet.
-- **Predictor.** Direction only (the target comes from the instruction bits), 64 entries, and the global history is non-speculative. On this benchmark gshare (1.121) is slightly worse than the plain BHT (1.105). I have not investigated why; table size, history lag and a short benchmark are all plausible factors.
+- **Predictor.** Direction only (the target comes from the instruction bits). The default gshare has 64 entries, a 6-bit non-speculative history XOR-ed into the low PC bits, and is slightly worse than the BHT on this benchmark (1.121 vs 1.105). The experiment in `docs/gshare_experiment.md` traces that to collisions in the low index bits and narrows the gap, but even the best gshare configuration tried does not beat the BHT here. Why a residual gap remains is not established.
 - **One benchmark.** CPI figures come from a single 15 k-instruction program with four phases and should not be read as general performance.
 - **Assertions run under Verilator only.** The register-file write-through assertion is disabled when `BYPASS` is 0, which is why mutant m6 shows no SVA hit.
 - **Wrong-path fetches beyond the 64 KB RAM return zero** (a NOP) and are flushed before they matter.

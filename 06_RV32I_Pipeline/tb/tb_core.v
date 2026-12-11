@@ -6,6 +6,9 @@
 module tb_core;
     parameter PRED = 0;
     parameter IDX  = 6;
+    parameter HIST = IDX;      // gshare history bits
+    parameter SPEC = 0;        // 1: speculative history with repair
+    parameter HSHIFT = 0;      // history shift before the xor
 
     reg clk = 1'b0, rst_n = 1'b0;
     always #5 clk = ~clk;
@@ -27,7 +30,7 @@ module tb_core;
 `ifdef CORE_1CYC
     rv32i_core_1cyc u_core (
 `else
-    rv32i_core_pipe #(.PRED(PRED), .IDX(IDX)) u_core (
+    rv32i_core_pipe #(.PRED(PRED), .IDX(IDX), .HIST(HIST), .SPEC(SPEC), .HSHIFT(HSHIFT)) u_core (
 `endif
         .clk(clk), .rst_n(rst_n), .imem_addr(imem_addr), .imem_rdata(imem_rdata),
         .dmem_addr(dmem_addr), .dmem_we(dmem_we), .dmem_wdata(dmem_wdata), .dmem_rdata(dmem_rdata),
