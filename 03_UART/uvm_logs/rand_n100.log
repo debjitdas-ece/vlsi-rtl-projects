@@ -1,0 +1,61 @@
+# ChipVerify Lab console log, cleaned (compiler output and UVM release-notes banner removed)
+# Test: uart_rand_test +N=100  (random items, both directions)
+# RTL: uart_core.v WITH the tx_tick gate
+# Simulator: Verilator 5.054 2026-11-01 (--timing), UVM Accellera 1800.2 2020.3.1
+# Compile order: Baud_rate.v fifo_sync.v Uart_tx.v Uart_rx.v uart_core.v tb_uart_uvm.sv
+
+Random Seed: 1987518058
+$ obj_dir/Vuvm_precompile_wrapper +TEST=uart_rand_test +N=100 +verilator+seed+1987518058
+UVM_WARNING /app/uvm-core/src/base/uvm_root.svh(549) @ 0: reporter [NO_DPI_USED] We are thinking of removing support for UVM_NO_DPI.  Please try this test without it and evaluate the impact
+UVM_INFO @ 0: reporter [RNTST] Running test uart_rand_test...
+UVM_INFO /app/uvm-core/src/base/uvm_traversal.svh(345) @ 0: reporter [UVM/COMP/NAMECHECK] This implementation of the component name checks requires DPI to be enabled
+UVM_WARNING /app/uvm-core/src/base/uvm_traversal.svh(314) @ 0: reporter [NO_VISIT_CHECK] Because UVM_REGEX_NO_DPI is defined, no uvm component name constraints will be checked
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(273) @ 12034980000: uvm_test_top.env.cv [COV] functional coverage (all) = 99.4%
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d5 none 1stop hits=4
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d5 none 2stop hits=3
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d5 even 1stop hits=1
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d5 even 2stop hits=2
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d5  odd 1stop hits=2
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d5  odd 2stop hits=3
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d6 none 1stop hits=1
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d6 none 2stop hits=4
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d6 even 1stop hits=3
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d6 even 2stop hits=5
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d6  odd 1stop hits=4
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d6  odd 2stop hits=4
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d7 none 1stop hits=1
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d7 none 2stop hits=1
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d7 even 1stop hits=3
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(277) @ 12034980000: uvm_test_top.env.cv [COV] d7 even 2stop HOLE
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d7  odd 1stop hits=7
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d7  odd 2stop hits=7
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d8 none 1stop hits=5
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d8 none 2stop hits=9
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d8 even 1stop hits=3
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d8 even 2stop hits=6
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d8  odd 1stop hits=9
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(276) @ 12034980000: uvm_test_top.env.cv [COV] d8  odd 2stop hits=13
+UVM_INFO /data/uvm-build/src/tb_uart_uvm.sv(242) @ 12034980000: uvm_test_top.env.sb [SB] RX pass=46 fail=0 | TX pass=54 fail=0
+UVM_INFO /app/uvm-core/src/base/uvm_report_server.svh(1009) @ 12034980000: reporter [UVM/REPORT/SERVER] 
+--- UVM Report Summary ---
+
+** Report counts by severity
+UVM_INFO :   29
+UVM_WARNING :    2
+UVM_ERROR :    0
+UVM_FATAL :    0
+** Report counts by id
+[COV]    25
+[NO_DPI_USED]     1
+[NO_VISIT_CHECK]     1
+[RNTST]     1
+[SB]     1
+[UVM/COMP/NAMECHECK]     1
+[UVM/RELNOTES]     1
+
+- /app/uvm-core/src/base/uvm_root.svh:633: Verilog $finish
+- S i m u l a t i o n   R e p o r t: Verilator 5.054 2026-11-01
+- Verilator: $finish at 12ms; walltime 56.145 s; speed 214.354 us/s
+- Verilator: cpu 53.678 s on 1 threads; allocated 19 MB
+
+Verilator simulation completed successfully in 143.78s (Total time: 153.3s)
