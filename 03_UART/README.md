@@ -398,12 +398,84 @@ production UART controller would require them.
 | Flow control | Done (`uart_core`) | `rts_n` output and `cts_n` input |
 | APB3 register wrapper | Done (`uart_top`) | Zero-wait-state APB3 slave; an AXI4-Lite wrapper is not built |
 | Runtime baud-rate divider | Deferred | Baud rate is compile-time only; no `BAUD_DIV` register |
-| UVM environment, coverage and SVA | Planned | The current testbenches are directed |
+| SVA assertions | Planned | UVM environment and functional coverage are done (see UVM Verification below); SVA bind modules are not written yet |
 
 ---
 
 ## What's Next
 
-- **UVM environment:** interface, driver, monitor, scoreboard and reference model, with functional coverage (baud, data width, parity, error injection)
 - **SVA bind modules:** FIFO full/empty invariants and the APB3 handshake
 - **Runtime baud divider:** a `BAUD_DIV` register driving a runtime divider in `Baud_rate.v`
+- **RX framing-error flag:** keep `frame_err` visible when a corrupted stop bit holds the line low
+
+## UVM Verification (ChipVerify Lab)
+
+`tb_uart_uvm.sv` is a class-based UVM testbench for `uart_core`. It runs on the ChipVerify Lab with Verilator 5.054 (`--timing`) and Accellera UVM 2020.3.1, so it needs no commercial simulator. It sits next to the directed testbenches and does not replace them.
+
+The directed testbenches write to the TX FIFO at fixed times. The UVM environment randomises the idle time before every transaction (0 to 431 clocks), which moves each frame to a different point in the baud tick. That difference is how it found the TX bug described below.
+
+### Testbench structure
+
+- Driver: sends serial frames into `rx_line` (5 to 8 data bits, no/even/odd parity, 1 or 2 stop bits, optionally with a corrupted parity or stop bit) and writes bytes into the TX FIFO.
+- Monitor: one process pops the RX FIFO and records the byte plus `parity_err` and `frame_err`; another is a strict serial receiver on `tx_line` that samples 1.5 bit times after the falling edge and then every bit time.
+- Reference model: predicts the expected byte (masked to the configured width) and the expected error flags for every item the driver sends.
+- Scoreboard: compares expected and actual in order, separately for RX and TX, and reports leftovers at the end of the run.
+- Coverage: a covergroup (data bits, parity, stop bits, direction, write phase, plus two crosses) and a printed table of all 24 data-bits x parity x stop-bits configurations with hit counts and HOLE markers.
+
+### Tests
+
+| Test | What it does |
+|---|---|
+| `uart_rand_test` | `+N` random items, both directions, random configuration and write phase |
+| `uart_cfg_sweep_test` | every one of the 24 configurations once as RX and once as TX (48 items) |
+| `uart_tx_phase_test` | 8N1 TX writes with the write moved across one baud period in 12 steps |
+| `uart_framing_err_test` | RX frames with a corrupted stop bit |
+
+### Results
+
+| Test | Run | Result |
+|---|---|---|
+| `uart_tx_phase_test` | before the fix | TX 6 pass, 6 fail |
+| `uart_tx_phase_test` | after the fix | TX 12 pass, 0 fail |
+| `uart_rand_test +N=100` | seed 1987518058 | RX 46/0, TX 54/0, coverage 99.4% (one hole: 7 data bits, even parity, 2 stop bits) |
+| `uart_cfg_sweep_test` | seed 2132788861 | RX 24/0, TX 24/0, coverage 100%, each of the 24 configurations hit twice |
+| `uart_framing_err_test` | seed 444913174 | RX 0 pass, 6 fail (a known limitation, see below) |
+
+The existing directed testbenches pass with the fix applied: `Uart_tb.v` 286/286, `tb_uart_core.v` 44/44, `tb_uart_top.v` 11/11 (Icarus Verilog). Console logs for each run are in `uvm_logs/`.
+
+### Bug found: TX start bit shorter than one bit time
+
+`tx_pop` fired as soon as the TX FIFO had data and `uart_tx` was idle. `uart_tx` then left its start state on the next `tx_tick`, and `tx_tick` runs freely. If a byte arrived mid-period, the start bit lasted only until the next tick, anywhere from 1 to 432 clocks instead of a full 432.
+
+A receiver that samples at 1.5 bit times after the falling edge then reads every bit one position late. In the failing phase-sweep run the monitor saw `0x42` as `0xA1`, `0x60` as `0xB0`, `0x45` as `0xA2`: each wrong byte is the expected byte shifted right by one with a 1 shifted in at the top. The design's own receiver also dropped frames in loopback when the start bit was short, which is why this is a real fault and not a testbench quirk. A plain-Verilog sweep over 18 write phases gave 6 bad frames before the fix and none after.
+
+The 286-check directed testbench never saw it because it writes at one fixed phase.
+
+The fix is one line in `uart_core.v`:
+
+```verilog
+wire tx_pop = tx_idle && !tx_empty && !cts_n && tx_tick;
+```
+
+A frame now always starts on a baud tick, so the start bit is a full bit time. The cost, from reading the logic and not measured: a queued byte waits for the next tick after the previous frame ends, so back-to-back 8N1 bytes take 11 bit times instead of 10, about 9% less peak throughput with the TX FIFO kept full.
+
+### Known limitations
+
+- A corrupted stop bit that holds the line low for the full bit time is not reported. The receiver is back in idle with the line still low, treats it as a new start bit and clears `frame_err` and `parity_err` before the host can read them. The directed `FERR` test passes, so detection works when the line returns high soon after the stop-bit sample. `uart_framing_err_test` keeps this visible and fails on purpose.
+- Baud rate is not covered. `uart_core` does not pass the `baud_gen` parameters through, so the rate is fixed at 432 clocks per bit (50 MHz clock, 115200 baud, 16x oversampling).
+- The lab's coverage report panel cannot parse UVM files. Coverage comes from the covergroup and the hit table printed in the console log.
+
+### Running it in the lab
+
+Compile order: `Baud_rate.v`, `fifo_sync.v`, `Uart_tx.v`, `Uart_rx.v`, `uart_core.v`, `tb_uart_uvm.sv`. Simulator: Verilator with `--timing`.
+
+Runtime arguments:
+
+```
++TEST=uart_rand_test +N=100
++TEST=uart_cfg_sweep_test
++TEST=uart_tx_phase_test +N=12 +WAVES
++TEST=uart_framing_err_test
+```
+
+Add `+WAVES` only on short runs. A 12-item run produces a 3.6 MB VCD, and the lab stops a run that writes too much.
